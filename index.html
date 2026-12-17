@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="DHT11 Monitor" />
+  <meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <title>DHT11 Monitor</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23007aff'/%3E%3Cpath d='M32 14a6 6 0 0 0-6 6v16.3a10 10 0 1 0 12 0V20a6 6 0 0 0-6-6Z' fill='%23ffffff'/%3E%3Ccircle cx='32' cy='43' r='5' fill='%23f97316'/%3E%3Crect x='30' y='24' width='4' height='18' rx='2' fill='%23f97316'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f2f2f7;
+      --card: #ffffff;
+      --text: #1c1c1e;
+      --muted: #6e6e73;
+      --border: #e5e5ea;
+      --orange: #ea580c;
+      --orange-chart: #f97316;
+      --blue: #007aff;
+      --green: #16a34a;
+      --red: #dc2626;
+      --ok-bg: rgba(22, 163, 74, 0.14);
+      --warn-bg: rgba(249, 115, 22, 0.14);
+      --cool-bg: rgba(0, 122, 255, 0.14);
+      --hot-bg: rgba(220, 38, 38, 0.14);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #000000;
+        --card: #1c1c1e;
+        --text: #f5f5f7;
+        --muted: #98989f;
+        --border: #2c2c2e;
+        --orange: #fb923c;
+        --orange-chart: #fb923c;
+        --blue: #0a84ff;
+        --green: #30d158;
+        --red: #ff453a;
+        --ok-bg: rgba(48, 209, 88, 0.18);
+        --warn-bg: rgba(251, 146, 60, 0.18);
+        --cool-bg: rgba(10, 132, 255, 0.2);
+        --hot-bg: rgba(255, 69, 58, 0.2);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+      max-width: 520px;
+      margin: 0 auto;
+      line-height: 1.4;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      gap: 12px;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.35px;
+    }
+
+    .refresh-btn {
+      background: var(--card);
+      color: var(--blue);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s ease;
+    }
+
+    .refresh-btn:active {
+      opacity: 0.7;
+    }
+
+    .refresh-btn:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 15px 16px;
+      margin-bottom: 12px;
+    }
+
+    .error-box {
+      display: none;
+      background: var(--warn-bg);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+
+    .device-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .device-name {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .dot.live {
+      background: var(--green);
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .metric-card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 15px 16px;
+    }
+
+    .metric-label {
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .metric-value {
+      font-size: 34px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.5px;
+    }
+
+    .metric-unit {
+      font-size: 17px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 2px;
+    }
+
+    .meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 0 4px 12px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg);
+      padding: 3px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 7px 0;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 7px 10px;
+      text-align: center;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .stat-val {
+      font-size: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    svg#chart {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .history-header {
+      display: flex;
+      padding: 0 0 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .row:last-child {
+      border-bottom: none;
+      padding-bottom: 2px;
+    }
+
+    .col-time {
+      color: var(--muted);
+      flex: 1;
+    }
+
+    .col-temp {
+      width: 78px;
+      text-align: right;
+    }
+
+    .col-hum {
+      width: 70px;
+      text-align: right;
+    }
+
+    .row .col-temp {
+      color: var(--orange);
+      font-weight: 600;
+    }
+
+    .row .col-hum {
+      color: var(--blue);
+      font-weight: 600;
+    }
+
+    .empty-msg {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+      padding: 16px 0 8px;
+    }
+
+    .footer-note {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      padding: 6px 8px 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>DHT11 Monitor</h1>
+    <button id="refreshBtn" class="refresh-btn" type="button" onclick="loadData()">Làm mới</button>
+  </header>
+
+  <div id="errorBox" class="error-box" role="alert"></div>
+
+  <div class="card device-row">
+    <div class="device-name">
+      <span id="statusDot" class="dot"></span>
+      <span id="deviceName">Đang tải dữ liệu...</span>
+    </div>
+    <span id="statusBadge" class="badge"></span>
+  </div>
+
+  <div class="grid">
+    <div class="metric-card">
+      <div class="metric-label" style="color: var(--orange);">Nhiệt độ</div>
+      <div><span id="tempVal" class="metric-value">--</span><span class="metric-unit">°C</span></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label" style="color: var(--blue);">Độ ẩm</div>
+      <div><span id="humVal" class="metric-value">--</span><span class="metric-unit">%</span></div>
+    </div>
+  </div>
+
+  <div class="meta">
+    <span id="updatedAt">Cập nhật mạch: --</span>
+    <span id="checkedAt">Kiểm tra: --</span>
+  </div>
+
+  <div class="card">
+    <div class="segmented" role="tablist">
+      <button id="tabTemp" class="seg-btn active" type="button" role="tab" aria-selected="true" onclick="setMode('temp')">Nhiệt độ (°C)</button>
+      <button id="tabHum" class="seg-btn" type="button" role="tab" aria-selected="false" onclick="setMode('hum')">Độ ẩm (%)</button>
+    </div>
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="stat-label">Thấp nhất</div>
+        <div id="statMin" class="stat-val">--</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Trung bình</div>
+        <div id="statAvg" class="stat-val">--</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Cao nhất</div>
+        <div id="statMax" class="stat-val">--</div>
+      </div>
+    </div>
+    <svg id="chart" viewBox="0 0 340 190" aria-label="Biểu đồ cảm biến DHT11"></svg>
+  </div>
+
+  <div class="card">
+    <div id="historyTitle" class="section-title">Lịch sử đo gần nhất</div>
+    <div class="history-header">
+      <span class="col-time">Thời gian</span>
+      <span class="col-temp">Nhiệt độ</span>
+      <span class="col-hum">Độ ẩm</span>
+    </div>
+    <div id="historyList">
+      <div class="empty-msg">Đang chờ dữ liệu...</div>
+    </div>
+  </div>
+
+  <div class="footer-note">Tự làm mới mỗi 30 giây từ GitHub Raw · 1923050375-cmyk/esp32-dht11-monitor</div>
+
+  <script>
+    const RAW_URL = "https://raw.githubusercontent.com/1923050375-cmyk/esp32-dht11-monitor/main/data.json";
+    let currentData = null;
+    let mode = "temp";
+    let isFetching = false;
+
+    function escapeXml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+    }
+
+    function shortTime(str) {
+      if (!str) return "";
+      const parts = String(str).trim().split(" ");
+      return (parts.length >= 2 ? parts[1] : parts[0]).slice(0, 5);
+    }
+
+    function fullTime(str) {
+      if (!str) return "--";
+      const parts = String(str).trim().split(" ");
+      return parts.length >= 2 ? parts[1] : parts[0];
+    }
+
+    function formatClockNow() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function formatNum(val, digits = 1) {
+      const n = Number(val);
+      return Number.isFinite(n) ? n.toFixed(digits) : "--";
+    }
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      const isTemp = mode === "temp";
+      const tabTemp = document.getElementById("tabTemp");
+      const tabHum = document.getElementById("tabHum");
+      tabTemp.classList.toggle("active", isTemp);
+      tabHum.classList.toggle("active", !isTemp);
+      tabTemp.setAttribute("aria-selected", String(isTemp));
+      tabHum.setAttribute("aria-selected", String(!isTemp));
+      if (currentData) renderChart(currentData.history || []);
+    }
+
+    function setBadge(temp) {
+      const el = document.getElementById("statusBadge");
+      const n = Number(temp);
+      if (!Number.isFinite(n)) {
+        el.textContent = "";
+        return;
+      }
+
+      let label = "Ổn định";
+      let color = "var(--green)";
+      let bg = "var(--ok-bg)";
+      if (n >= 32) {
+        label = "Khá nóng";
+        color = "var(--red)";
+        bg = "var(--hot-bg)";
+      } else if (n < 20) {
+        label = "Mát / Lạnh";
+        color = "var(--blue)";
+        bg = "var(--cool-bg)";
+      }
+      el.textContent = label;
+      el.style.color = color;
+      el.style.background = bg;
+    }
+
+    function renderStats(vals, unit) {
+      const minEl = document.getElementById("statMin");
+      const avgEl = document.getElementById("statAvg");
+      const maxEl = document.getElementById("statMax");
+
+      if (!vals.length) {
+        minEl.textContent = "--";
+        avgEl.textContent = "--";
+        maxEl.textContent = "--";
+        return;
+      }
+
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals);
+      const avgV = vals.reduce((acc, v) => acc + v, 0) / vals.length;
+
+      minEl.textContent = `${minV.toFixed(1)} ${unit}`;
+      avgEl.textContent = `${avgV.toFixed(1)} ${unit}`;
+      maxEl.textContent = `${maxV.toFixed(1)} ${unit}`;
+    }
+
+    function renderChart(history) {
+      const svg = document.getElementById("chart");
+      const W = 340, H = 190, pL = 44, pR = 14, pT = 14, pB = 28;
+      const plotW = W - pL - pR;
+      const plotH = H - pT - pB;
+      const isTemp = mode === "temp";
+      const color = isTemp ? "var(--orange-chart)" : "var(--blue)";
+      const unit = isTemp ? "°C" : "%";
+
+      const points = (Array.isArray(history) ? history : []).filter(item => {
+        if (!item) return false;
+        const v = Number(isTemp ? item.temperature : item.humidity);
+        return Number.isFinite(v);
+      });
+
+      const vals = points.map(p => Number(isTemp ? p.temperature : p.humidity));
+      renderStats(vals, unit);
+
+      if (points.length === 0) {
+        svg.innerHTML = `<text x="170" y="95" text-anchor="middle" fill="var(--muted)" font-size="13">Chưa có dữ liệu biểu đồ</text>`;
+        return;
+      }
+
+      let minV = Math.min(...vals);
+      let maxV = Math.max(...vals);
+      if (minV === maxV) {
+        minV -= 1;
+        maxV += 1;
+      } else {
+        const pad = (maxV - minV) * 0.16;
+        minV -= pad;
+        maxV += pad;
+      }
+
+      const xAt = i => points.length === 1 ? pL + plotW / 2 : pL + (i / (points.length - 1)) * plotW;
+      const yAt = v => pT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+      const baseY = (pT + plotH).toFixed(1);
+
+      let out = "";
+      [0, 0.5, 1].forEach(t => {
+        const v = minV + t * (maxV - minV);
+        const y = yAt(v).toFixed(1);
+        out += `<line x1="${pL}" y1="${y}" x2="${W - pR}" y2="${y}" stroke="currentColor" stroke-opacity="0.12" />`;
+        out += `<text x="${pL - 6}" y="${(Number(y) + 4).toFixed(1)}" text-anchor="end" fill="var(--muted)" font-size="11">${v.toFixed(1)}</text>`;
+      });
+
+      if (points.length > 1) {
+        const linePts = points.map((p, i) => `${xAt(i).toFixed(1)},${yAt(vals[i]).toFixed(1)}`);
+        const areaPts = `${xAt(0).toFixed(1)},${baseY} ${linePts.join(" ")} ${xAt(points.length - 1).toFixed(1)},${baseY}`;
+        out += `<polygon points="${areaPts}" fill="${color}" fill-opacity="0.12" />`;
+        out += `<polyline fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${linePts.join(" ")}" />`;
+      }
+
+      points.forEach((p, i) => {
+        const r = i === points.length - 1 ? "4.2" : "3";
+        out += `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(vals[i]).toFixed(1)}" r="${r}" fill="${color}" />`;
+      });
+
+      const lastIdx = points.length - 1;
+      if (points.length === 1) {
+        out += `<text x="${xAt(0).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="var(--muted)" font-size="11">${escapeXml(shortTime(points[0].time))}</text>`;
+      } else {
+        out += `<text x="${pL}" y="${H - 8}" text-anchor="start" fill="var(--muted)" font-size="11">${escapeXml(shortTime(points[0].time))}</text>`;
+        if (points.length >= 3) {
+          const mid = Math.floor(lastIdx / 2);
+          out += `<text x="${xAt(mid).toFixed(1)}" y="${H - 8}" text-anchor="middle" fill="var(--muted)" font-size="11">${escapeXml(shortTime(points[mid].time))}</text>`;
+        }
+        out += `<text x="${W - pR}" y="${H - 8}" text-anchor="end" fill="var(--muted)" font-size="11">${escapeXml(shortTime(points[lastIdx].time))}</text>`;
+      }
+
+      svg.innerHTML = out;
+    }
+
+    function renderHistory(history) {
+      const list = document.getElementById("historyList");
+      const title = document.getElementById("historyTitle");
+      const rows = Array.isArray(history) ? [...history].reverse() : [];
+      title.textContent = `Lịch sử đo gần nhất (${rows.length} mẫu)`;
+      list.replaceChildren();
+
+      if (rows.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-msg";
+        empty.textContent = "Chưa có bản ghi lịch sử nào.";
+        list.appendChild(empty);
+        return;
+      }
+
+      rows.forEach(item => {
+        if (!item) return;
+        const row = document.createElement("div");
+        row.className = "row";
+
+        const t = document.createElement("span");
+        t.className = "col-time";
+        t.textContent = fullTime(item.time);
+
+        const temp = document.createElement("span");
+        temp.className = "col-temp";
+        const tempStr = formatNum(item.temperature);
+        temp.textContent = tempStr === "--" ? "--" : `${tempStr} °C`;
+
+        const hum = document.createElement("span");
+        hum.className = "col-hum";
+        const humStr = formatNum(item.humidity);
+        hum.textContent = humStr === "--" ? "--" : `${humStr} %`;
+
+        row.append(t, temp, hum);
+        list.appendChild(row);
+      });
+    }
+
+    async function loadData() {
+      if (isFetching) return;
+      isFetching = true;
+
+      const btn = document.getElementById("refreshBtn");
+      const errBox = document.getElementById("errorBox");
+      const dot = document.getElementById("statusDot");
+      btn.disabled = true;
+      btn.textContent = "Đang tải...";
+
+      try {
+        const res = await fetch(`${RAW_URL}?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        currentData = data;
+
+        const latest = data.latest || {};
+        document.getElementById("deviceName").textContent = data.device || "ESP32-DHT11";
+        document.getElementById("tempVal").textContent = formatNum(latest.temperature);
+        document.getElementById("humVal").textContent = formatNum(latest.humidity);
+        document.getElementById("updatedAt").textContent = `Cập nhật mạch: ${data.updated_at || "--"}`;
+        document.getElementById("checkedAt").textContent = `Kiểm tra: ${formatClockNow()}`;
+        dot.classList.add("live");
+
+        setBadge(latest.temperature);
+        renderChart(data.history || []);
+        renderHistory(data.history || []);
+        errBox.style.display = "none";
+      } catch (err) {
+        dot.classList.remove("live");
+        errBox.textContent = `Không tải được dữ liệu (${err.message}). Kiểm tra kết nối mạng hoặc bấm Làm mới.`;
+        errBox.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Làm mới";
+        isFetching = false;
+      }
+    }
+
+    loadData();
+    setInterval(loadData, 30000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) loadData();
+    });
+  </script>
+</body>
+</html>
